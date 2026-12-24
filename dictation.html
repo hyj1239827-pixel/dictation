@@ -32,6 +32,12 @@ button.on{background:#3b6cff}
 .tk.hit{color:#7ee2a0}
 .tk.miss{color:#ff9aa6}
 .tk.free{border-color:transparent;color:#6b7385;letter-spacing:0}
+ #blanks{font-size:24px;gap:10px 8px}
+.tk.ok{cursor:pointer;border-radius:6px;padding:0 3px}
+.tk.ok.saved{background:#ffd23f;color:#14161b}
+#answer{display:block;width:100%;background:#0b0d12;border:3px solid #3b6cff;border-radius:16px;padding:20px 16px;font-size:28px;font-weight:600;min-height:88px;outline:0;box-shadow:0 0 0 4px rgba(59,108,255,.22),0 0 24px rgba(59,108,255,.35);caret-color:#ffd23f;margin:6px 0 10px}
+#answer:focus{border-color:#7fa2ff;box-shadow:0 0 0 5px rgba(59,108,255,.35),0 0 34px rgba(59,108,255,.6)}
+#answer::placeholder{font-size:18px;font-weight:400;color:#6b7385}
 #msg{font-size:14px;min-height:20px;color:#ffd23f}
 #ko{color:#c5cbd6;font-size:15px;margin-top:6px}
 #hints div{font-size:14px;margin:6px 0;padding:8px 10px;background:#1b2230;border-radius:8px}
@@ -45,7 +51,7 @@ button.on{background:#3b6cff}
 </head>
 <body>
 <div class="wrap">
-  <h1>✍️ 받아쓰기 <small>v1</small></h1>
+  <h1>✍️ 받아쓰기 <small>v2</small></h1>
 
   <div id="setup" class="card">
     <input id="url" type="text" placeholder="유튜브 링크 붙여넣기" inputmode="url" autocapitalize="off" autocorrect="off">
@@ -74,7 +80,7 @@ button.on{background:#3b6cff}
       <div class="row">
         <button id="sMinus">시작 −0.5</button><button id="sPlus">시작 +0.5</button><button id="eMinus">끝 −0.5</button><button id="ePlus">끝 +0.5</button>
       </div>
-      <div class="note">Tab: 다시 듣기 · Enter: 제출(빈 칸이면 다시 듣기) · 다 맞힌 뒤 Enter: 다음 문장</div>
+      <div class="note">보이는 단어를 누르면 단어장에 저장, 다시 누르면 취소<br>Tab: 다시 듣기 · Enter: 제출(빈 칸이면 다시 듣기) · 다 맞힌 뒤 Enter: 다음 문장</div>
     </div>
 
     <div id="review" hidden>
@@ -97,7 +103,7 @@ try{var r=JSON.parse(localStorage.getItem(KEY));if(r&&r.lib)store=r;}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){$('msg').textContent='저장 공간 문제로 기록이 저장되지 않았어요';}}
 
 var doc=null, P=null, idx=0, queue=null, filled=[], hintLv=0, hinted={}, tried=false, usedHelp=false, solved=false, listening=false;
-var player=null, ready=false, apiReady=false, seg=null, rate=1, nextT=null;
+var shown=false, player=null, ready=false, apiReady=false, seg=null, rate=1, nextT=null;
 
 function norm(w){return String(w).toLowerCase().replace(/[^a-z0-9]/g,'');}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -188,7 +194,7 @@ function show(autoplay){
   var s=sen(),x=st(s.id);
   clearTimeout(nextT);
   filled=s.tokens.map(function(t){return !t.grade;});
-  hintLv=0;hinted={};tried=false;usedHelp=false;solved=false;
+  shown=false;hintLv=0;hinted={};tried=false;usedHelp=false;solved=false;
   $('hints').innerHTML='';$('msg').textContent=s.check?'⚠ 확인 필요: '+s.check:'';
   $('ko').hidden=true;$('ko').textContent=s.ko;$('answer').value='';
   $('pos').textContent=(queue?'복습 '+(queue.indexOf(idx)+1)+'/'+queue.length:(idx+1)+' / '+doc.sentences.length)+(s.estimated?' · 시간 추정':'');
@@ -198,6 +204,7 @@ function show(autoplay){
 }
 function stat(){var x=st(sen().id);$('stat').textContent='실패 '+x.fail+(x.review?' · 복습 대상':'');}
 function draw(reveal){
+  reveal=shown=!!(reveal||shown);
   var s=sen(),el=$('blanks');el.innerHTML='';
   s.tokens.forEach(function(t,i){
     var d=document.createElement('span'),n=norm(t.text);
@@ -205,6 +212,18 @@ function draw(reveal){
     else if(filled[i]){d.className='tk ok hit';d.textContent=t.text;}
     else if(reveal){d.className='tk ok miss';d.textContent=t.text;}
     else{d.className='tk';d.textContent=hintLv>=4?t.text.replace(/[^A-Za-z0-9]/g,'').charAt(0)+'·'.repeat(Math.max(0,n.length-1)):'·'.repeat(n.length);}
+    if(d.classList.contains('ok')||!t.grade){
+      var k=norm(t.text);
+      d.classList.add('ok');if(k&&P.words[k])d.classList.add('saved');
+      d.onclick=function(){
+        if(!k)return;
+        clearTimeout(nextT);
+        if(P.words[k])delete P.words[k];else addWord(t.text,'선택');
+        save();draw(reveal);
+        if(solved)$('msg').textContent='Enter로 다음 문장';
+        $('answer').focus({preventScroll:true});
+      };
+    }
     el.appendChild(d);
   });
 }
@@ -263,7 +282,7 @@ function finish(){
   save();stat();
   $('ko').hidden=false;$('msg').textContent=clean?'한 번에 성공':'완성 · Enter로 다음 문장';
   stop();
-  if(clean)nextT=setTimeout(function(){go(1,true);},1200);
+  if(clean)nextT=setTimeout(function(){go(1,true);},3000);
 }
 function fail(){
   var x=st(sen().id);
@@ -354,7 +373,7 @@ $('rvPractice').onclick=function(){
   stop();queue=l;idx=l[0];tab('Practice');show(true);
 };
 function renderWords(){
-  var el=$('wList'),keys=Object.keys(P.words);el.innerHTML=keys.length?'':'<div class="note">철자를 틀렸거나 힌트를 보고 쓴 단어가 여기에 모여요</div>';
+  var el=$('wList'),keys=Object.keys(P.words);el.innerHTML=keys.length?'':'<div class="note">직접 고른 단어, 철자를 틀렸거나 힌트를 보고 쓴 단어가 여기에 모여요</div>';
   keys.forEach(function(k){
     var w=P.words[k],d=document.createElement('div');d.className='item';
     d.innerHTML='<span>'+esc(w.w)+' <small>'+esc((w.m?w.m+' · ':'')+w.why)+'</small><small>'+esc(w.en)+'</small></span><button>삭제</button>';
