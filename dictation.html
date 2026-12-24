@@ -67,9 +67,9 @@ body.active .handle,.handle:hover{opacity:.8}
 .all .tk.ok:not(.saved){animation:glow 1.6s ease-out}
 @keyframes pop{0%{transform:scale(.7);color:var(--ok)}35%{transform:scale(1.18);color:var(--ok)}100%{transform:scale(1)}}
 @keyframes glow{0%,45%{color:var(--ok);text-shadow:0 0 16px rgba(74,222,128,.8)}100%{text-shadow:none}}
-#info{width:100%;max-width:1100px;text-align:center;min-height:56px;padding:0 12px}
+#info{width:100%;text-align:center;min-height:56px;padding:0 12px}
 #msg{font-size:13px;color:#8d93a3;min-height:18px}
-#ko{color:#aab0bf;font-size:calc(var(--fs) * .55);margin-top:4px}
+#ko{margin-left:auto;margin-right:auto;word-break:keep-all;text-wrap:balance;color:#aab0bf;font-size:calc(var(--fs) * .55);margin-top:4px}
 #hints div{font-size:14px;color:#c9ceda;margin-top:4px}
 #stats{display:flex;gap:22px;align-items:center;justify-content:center;margin:8px 0 6px;font-size:13px;letter-spacing:2px;color:var(--dim);font-variant-numeric:tabular-nums}
 #stats>span{min-width:110px}
@@ -248,7 +248,7 @@ function follow(){
   var el=$('side'),d=el.children[idx];
   if(d&&(d.offsetTop<el.scrollTop+40||d.offsetTop+d.offsetHeight>el.scrollTop+el.clientHeight-40))el.scrollTop=d.offsetTop-el.clientHeight/3;
 }
-$('sideBtn').onclick=function(e){e.stopPropagation();store.side=!store.side;save();sideSet(store.side);fit();setTimeout(function(){layout();fitAnswer();},230);$('answer').focus({preventScroll:true});};
+$('sideBtn').onclick=function(e){e.stopPropagation();store.side=!store.side;save();sideSet(store.side);fit();setTimeout(function(){layout();fitAnswer();fitKo();},230);$('answer').focus({preventScroll:true});};
 
 /* ---- player ---- */
 var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
@@ -348,6 +348,14 @@ function draw(reveal){
     el.appendChild(d);
   });
   layout();
+}
+/* translation: one line when possible (a bit smaller if needed), else two lines broken at spaces */
+function fitKo(){
+  var k=$('ko');if(k.hidden||!k.offsetParent)return;
+  k.style.width=$('answer').offsetWidth+'px';k.style.fontSize='';k.style.whiteSpace='nowrap';
+  var base=parseFloat(getComputedStyle(k).fontSize),min=Math.max(14,base*0.7),size=base;
+  while(k.scrollWidth>k.clientWidth&&size>min){size=Math.max(min,size-1);k.style.fontSize=size+'px';}
+  if(k.scrollWidth>k.clientWidth){k.style.whiteSpace='';k.style.fontSize=base*0.85+'px';}
 }
 function fitAnswer(){
   var a=$('answer');if(!a.offsetParent)return;
@@ -452,7 +460,7 @@ function finish(){
     if(x.days.length>=2){x.review=false;x.fail=0;x.days=[];}
   }
   save();stat();
-  $('ko').hidden=false;$('msg').textContent='';clearAnswer();
+  $('ko').hidden=false;fitKo();$('msg').textContent='';clearAnswer();
   stop();
   /* hear it once more after the ding; a first-try success then moves on */
   advance=clean;againT=setTimeout(function(){play(idx);},800);
@@ -512,7 +520,7 @@ $('hintBtn').onclick=function(){hint();$('answer').focus();};
 $('giveUp').onclick=function(){
   if(solved)return;
   var x=st(sen().id);x.fail++;x.review=true;x.days=[];x.done=true;solved=true;P.streak=0;P.last=null;draw(true);save();stat();
-  $('ko').hidden=false;$('msg').textContent='';$('answer').focus();
+  $('ko').hidden=false;fitKo();$('msg').textContent='';$('answer').focus();
 };
 $('prev').onclick=function(){go(-1,true);};
 $('next').onclick=function(){go(1,true);};
@@ -562,7 +570,7 @@ $('export').onclick=function(){
 };
 function tab(name){
   ['Practice','Review','Words'].forEach(function(n){$(n.toLowerCase()).hidden=n!==name;$('tab'+n).classList.toggle('on',n===name);});
-  if(name==='Practice')setTimeout(function(){layout();fitAnswer();},0);
+  if(name==='Practice')setTimeout(function(){layout();fitAnswer();fitKo();},0);
   if(name==='Review')renderReview();
   if(name==='Words')renderWords();
 }
@@ -587,7 +595,7 @@ function fit(){
   var ih=Math.min(size('input'),Math.max(56,h*0.34));
   var vh=Math.min(size('video'),Math.max(120,h-ih-330));
   r.setProperty('--vh',vh+'px');r.setProperty('--fs',size('text')+'px');r.setProperty('--ih',ih+'px');
-  if(doc){layout();fitAnswer();}
+  if(doc){layout();fitAnswer();fitKo();}
 }
 window.addEventListener('resize',fit);
 $('main').addEventListener('transitionend',function(e){if(e.propertyName==='left')fit();});
